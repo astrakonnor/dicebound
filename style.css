@@ -1,0 +1,134 @@
+#dicebound-dialog {
+    --db-bg: #171a20;
+    --db-panel: #1e222a;
+    --db-line: #343943;
+    --db-text: #e9e5de;
+    --db-muted: #a4a7b0;
+    --db-gold: #daba79;
+    background: var(--db-bg);
+    color: var(--db-text);
+    border: 1px solid #6a5b3f;
+    border-radius: 16px;
+    width: min(940px, calc(100vw - 24px));
+    max-width: 940px;
+    max-height: calc(100dvh - 32px);
+    padding: 0;
+    margin: auto;
+    box-shadow: 0 28px 100px #0009;
+    font-family: inherit;
+    font-size: 14px;
+    text-align: left;
+    overflow: auto;
+    color-scheme: dark;
+}
+#dicebound-dialog::backdrop { background: #090c13bc; backdrop-filter: blur(5px); }
+#dicebound-dialog *, #dicebound-dialog *::before, #dicebound-dialog *::after { box-sizing: border-box; }
+#dicebound-dialog button, #dicebound-dialog input, #dicebound-dialog select, #dicebound-dialog textarea { font: inherit; }
+#dicebound-dialog button { cursor: pointer; transition: background .15s, border-color .15s; }
+#dicebound-dialog button:focus-visible, #dicebound-dialog input:focus-visible, #dicebound-dialog textarea:focus-visible, #dicebound-dialog select:focus-visible, #dicebound-dialog summary:focus-visible { outline: 2px solid var(--db-gold); outline-offset: 3px; }
+#dicebound-dialog h2, #dicebound-dialog h3, #dicebound-dialog p { margin: 0; }
+#dicebound-dialog h3 { font-size: 16px; font-weight: 600; }
+#dicebound-dialog label { display: flex; flex-direction: column; gap: 7px; color: var(--db-muted); font-size: 12px; min-width: 0; }
+#dicebound-dialog input:not([type="checkbox"]), #dicebound-dialog select, #dicebound-dialog textarea { width: 100%; background: #14171d; color: var(--db-text); border: 1px solid var(--db-line); border-radius: 7px; padding: 10px 11px; margin: 0; min-width: 0; box-shadow: none; }
+#dicebound-dialog input[type="checkbox"] { accent-color: var(--db-gold); width: 16px; height: 16px; margin: 0; flex-shrink: 0; }
+#dicebound-dialog textarea { resize: vertical; min-height: 90px; line-height: 1.6; }
+#dicebound-dialog .db-header { padding: 25px 28px 19px; display: flex; align-items: center; justify-content: space-between; }
+#dicebound-dialog .db-eyebrow { font-size: 10px; letter-spacing: 2px; color: var(--db-gold); font-weight: 600; }
+#dicebound-dialog h2 { font: 34px Georgia, 'Times New Roman', serif; letter-spacing: -.5px; margin-top: 8px; color: #f0e5ce; }
+#dicebound-dialog h2 span { font: 12px ui-monospace, monospace; border: 1px solid #5d513c; padding: 4px 7px; border-radius: 5px; margin-left: 8px; vertical-align: middle; color: var(--db-gold); }
+#dicebound-dialog .db-icon { border: 0; border-radius: 6px; background: transparent; color: var(--db-muted); font-size: 20px; min-width: 34px; min-height: 34px; padding: 4px; }
+#dicebound-dialog .db-icon:hover { background: #ffffff0c; color: var(--db-text); }
+#dicebound-dialog .db-actor { display: flex; align-items: center; gap: 14px; margin: 0 28px 20px; }
+#dicebound-dialog .db-actor label { white-space: nowrap; }
+#dicebound-dialog .db-actor select { max-width: 380px; }
+#dicebound-dialog .db-tabs { display: flex; padding: 0 28px; border-bottom: 1px solid var(--db-line); gap: 24px; }
+#dicebound-dialog .db-tabs button { background: transparent; color: var(--db-muted); padding: 12px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
+#dicebound-dialog .db-tabs button[aria-current="page"] { color: var(--db-gold); border-bottom-color: var(--db-gold); }
+#dicebound-dialog .db-main { padding: 24px 28px; }
+#dicebound-dialog .db-roll-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 28px; }
+#dicebound-dialog .db-controls { display: flex; flex-direction: column; gap: 13px; min-width: 0; }
+#dicebound-dialog .db-section-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; flex-wrap: wrap; }
+#dicebound-dialog .db-controls .db-section-title { margin-bottom: 0; }
+#dicebound-dialog .db-link { padding: 3px 0; border: 0; background: transparent; color: var(--db-gold); font-size: 12px; }
+#dicebound-dialog .db-link:hover { text-decoration: underline; }
+#dicebound-dialog .db-muted { color: var(--db-muted); font-size: 12px; line-height: 1.6; }
+#dicebound-dialog .db-row { display: flex; align-items: center; gap: 10px; }
+#dicebound-dialog .db-two { display: grid; grid-template-columns: 1.5fr 1fr; gap: 12px; }
+#dicebound-dialog .db-secondary { border: 1px solid var(--db-line); background: #242830; color: var(--db-text); border-radius: 7px; padding: 8px 11px; font-size: 12px; }
+#dicebound-dialog .db-secondary:hover { background: #303541; }
+#dicebound-dialog .db-difficulties { display: flex; gap: 6px; }
+#dicebound-dialog .db-difficulties button { flex: 1; padding: 6px; border: 1px solid var(--db-line); background: transparent; color: var(--db-muted); border-radius: 5px; font-size: 12px; }
+#dicebound-dialog .db-difficulties button[aria-pressed="true"] { border-color: #8b754d; color: var(--db-gold); background: #daba7910; }
+#dicebound-dialog .db-breakdown { display: flex; justify-content: space-between; align-items: center; padding-top: 8px; font-size: 12px; }
+#dicebound-dialog .db-breakdown strong { font-size: 18px; color: var(--db-gold); }
+#dicebound-dialog .db-chips { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 5px; }
+#dicebound-dialog .db-chip { border: 1px solid #54503f; background: #daba7909; color: #d5c6aa; border-radius: 5px; padding: 6px 8px; font-size: 11px; }
+#dicebound-dialog button.db-chip:hover { background: #daba791c; }
+#dicebound-dialog .db-checkbox { display: flex; flex-direction: row; align-items: center; gap: 9px; line-height: 1.5; }
+#dicebound-dialog .db-primary { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; padding: 12px 14px; border: 1px solid #e0c38b; border-radius: 7px; background: #daba79; color: #211c13; font-weight: 700; }
+#dicebound-dialog .db-primary:hover { background: #e8cb90; }
+#dicebound-dialog .db-primary:disabled { opacity: .5; cursor: default; }
+#dicebound-dialog .db-primary span { font-size: 20px; }
+#dicebound-dialog .db-hint { font-size: 11px; color: var(--db-muted); line-height: 1.6; margin: 8px 0 14px; }
+#dicebound-dialog .db-controls > .db-hint { margin: 0; }
+#dicebound-dialog .db-result { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 15px; text-align: center; background: radial-gradient(ellipse at 50% 30%, #b9964920, transparent 65%), #1b1e25; border: 1px solid var(--db-line); border-radius: 11px; padding: 28px 22px; min-width: 0; }
+#dicebound-dialog .db-result h3 { font: 24px/1.35 Georgia, 'Times New Roman', serif; color: #e2d6bc; }
+#dicebound-dialog .db-die-wrap { width: 156px; margin: 10px 0; filter: drop-shadow(0 0 20px #daba791c); }
+#dicebound-dialog .db-die { width: 100%; height: auto; fill: none; stroke: #c4a66c; stroke-width: 1.3; }
+#dicebound-dialog .db-die-fill { fill: #2d2a25; stroke-width: 2; }
+#dicebound-dialog .db-die text { stroke: none; fill: #f0d9ac; font: 700 34px Georgia, serif; }
+#dicebound-dialog .db-empty-rule { font-size: 11px; color: #bda77f; padding-top: 24px; }
+#dicebound-dialog .db-total { font-size: 36px; font-weight: 700; line-height: 1; }
+#dicebound-dialog .db-total span { color: var(--db-muted); font-size: 16px; font-weight: 400; }
+#dicebound-dialog .db-formula { color: var(--db-muted); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+#dicebound-dialog .db-result-action { font-size: 12px; line-height: 1.6; max-height: 105px; overflow: auto; width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
+#dicebound-dialog .db-success h3, #dicebound-dialog .db-history-item.db-success > .db-section-title:last-child > strong { color: #9fd0ae; }
+#dicebound-dialog .db-failure h3, #dicebound-dialog .db-history-item.db-failure > .db-section-title:last-child > strong { color: #e6a39c; }
+#dicebound-dialog .db-footer { padding: 14px 28px; border-top: 1px solid var(--db-line); font-size: 11px; color: var(--db-muted); line-height: 1.6; }
+#dicebound-dialog .db-error { color: #ef9c97; }
+#dicebound-dialog .db-preset { margin: 18px 0; align-items: flex-end; }
+#dicebound-dialog .db-preset label { flex: 1; }
+#dicebound-dialog .db-preset button { min-height: 38px; }
+#dicebound-dialog .db-abilities { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin: 18px 0; }
+#dicebound-dialog .db-abilities label { text-align: center; padding: 13px 8px; border: 1px solid var(--db-line); border-radius: 7px; background: var(--db-panel); font-size: 11px; }
+#dicebound-dialog .db-abilities input { text-align: center; font-size: 20px; padding: 8px 0 8px 10px; }
+#dicebound-dialog .db-abilities span { color: var(--db-gold); font-size: 16px; }
+#dicebound-dialog .db-details { border: 1px solid var(--db-line); border-radius: 7px; margin: 20px 0 25px; }
+#dicebound-dialog .db-details summary { padding: 14px; cursor: pointer; }
+#dicebound-dialog .db-details summary span { color: var(--db-muted); font-size: 11px; margin-left: 12px; }
+#dicebound-dialog .db-skills { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 24px; padding: 5px 16px 18px; }
+#dicebound-dialog .db-skills label { flex-direction: row; align-items: center; justify-content: space-between; }
+#dicebound-dialog .db-skills small { font-size: 9px; opacity: .6; }
+#dicebound-dialog .db-skills select { max-width: 150px; padding: 7px; font-size: 11px; }
+#dicebound-dialog .db-effect { background: var(--db-panel); padding: 14px; border: 1px solid var(--db-line); border-radius: 8px; margin: 12px 0; }
+#dicebound-dialog .db-inactive { opacity: .6; }
+#dicebound-dialog .db-effect-fields { display: grid; grid-template-columns: 1.5fr .65fr .8fr 1.2fr .65fr; gap: 9px; margin-top: 12px; }
+#dicebound-dialog .db-effect-fields input, #dicebound-dialog .db-effect-fields select { font-size: 12px; padding: 8px; }
+#dicebound-dialog .db-empty { padding: 28px; border: 1px dashed var(--db-line); border-radius: 8px; color: var(--db-muted); font-size: 13px; line-height: 1.7; text-align: center; margin-top: 15px; }
+#dicebound-dialog .db-history-item { border-bottom: 1px solid var(--db-line); padding: 18px 0; font-size: 12px; }
+#dicebound-dialog .db-history-item time { font-size: 10px; color: var(--db-muted); }
+#dicebound-dialog .db-history-item p { color: var(--db-muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 100px; overflow: auto; line-height: 1.6; margin-bottom: 12px; }
+#dicebound-dialog .db-history-item .db-section-title:last-child { margin: 0; font-size: 11px; }
+#dicebound-dialog .db-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+.dicebound-settings { padding: 14px 0; }
+.dicebound-settings p { font-size: 12px; opacity: .7; margin: 8px 0; }
+#dicebound-dialog .db-die-rolling { animation: dicebound-roll .65s ease-out; }
+@keyframes dicebound-roll { 0% { transform: rotate(-100deg) scale(.65); opacity: .3; } 50% { transform: rotate(12deg) scale(1.08); } 100% { transform: rotate(0) scale(1); opacity: 1; } }
+@media (max-width: 700px) {
+    #dicebound-dialog .db-header { padding: 20px; }
+    #dicebound-dialog .db-actor { margin: 0 20px 16px; }
+    #dicebound-dialog .db-tabs { padding: 0 20px; }
+    #dicebound-dialog .db-main { padding: 20px; }
+    #dicebound-dialog .db-roll-grid { grid-template-columns: 1fr; gap: 20px; }
+    #dicebound-dialog .db-result { padding: 22px 18px; }
+    #dicebound-dialog .db-abilities { grid-template-columns: repeat(3, 1fr); }
+    #dicebound-dialog .db-skills { grid-template-columns: 1fr; }
+    #dicebound-dialog .db-effect-fields { grid-template-columns: 1fr 1fr; }
+    #dicebound-dialog .db-effect-fields label:first-child { grid-column: 1 / -1; }
+    #dicebound-dialog .db-suggestion { flex-wrap: wrap; }
+    #dicebound-dialog .db-footer { padding: 14px 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    #dicebound-dialog .db-die-rolling { animation: none; }
+    #dicebound-dialog button { transition: none; }
+}

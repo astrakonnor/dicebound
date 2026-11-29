@@ -1,0 +1,12 @@
+{
+    "display_name": "Dicebound · Проверки d20",
+    "loading_order": 100,
+    "requires": [],
+    "optional": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "astrakonnor",
+    "version": "1.0.0",
+    "homePage": "https://github.com/astrakonnor/dicebound",
+    "auto_update": true
+}

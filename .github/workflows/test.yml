@@ -1,0 +1,37 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check JavaScript syntax
+        run: |
+          node --check index.js
+          node --check engine.js
+          node --check demo.js
+      - name: Test game rules
+        run: npm test
+      - name: Validate extension entry points
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const manifest = JSON.parse(fs.readFileSync('manifest.json', 'utf8'));
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          assert.equal(manifest.version, pkg.version);
+          assert.ok(manifest.display_name);
+          for (const file of [manifest.js, manifest.css]) assert.ok(fs.existsSync(file), `Missing ${file}`);
+          JS
