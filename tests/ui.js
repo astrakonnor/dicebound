@@ -1,5 +1,6 @@
 // Run only in demo.html: await (await import('./tests/ui.js')).runUITests()
 // Uses mock responses, never a real API. Restores demo data after checking.
+import { stripResultNote } from '../engine.js';
 export async function runUITests() {
     const ctx = globalThis.SillyTavern.getContext();
     if (ctx.ConnectionManagerRequestService.getSupportedProfiles()[0]?.id !== 'demo') throw new Error('Only run in Dicebound demo');
@@ -47,7 +48,7 @@ export async function runUITests() {
         record('AI assigns a class and separates lore traits from chat conditions', ctx.extensionSettings.dicebound.sheets['player:Элира'].classId === 'bard' && ctx.extensionSettings.dicebound.sheets['player:Элира'].effects.some(effect => effect.id === 'ai-lore-amulet') && ctx.chatMetadata.dicebound.aiEffects['player:Элира'].some(effect => effect.id === 'ai-scene-leg-wound'));
         record('Selected profile and lore content reach the request', calls[0][0] === 'demo' && JSON.parse(calls[0][1][1].content).lore.includes('Элира'));
         click('[data-tab="roll"]');
-        record('Unsent draft is already populated on opening', query('[data-field="action"]').value === originalDraft.replace(/\n*\[Dicebound — проверка\]\n[\s\S]*?\[\/Dicebound\]\s*$/, '').trim());
+        record('Unsent draft is already populated on opening', query('[data-field="action"]').value === stripResultNote(originalDraft).trim());
         change('[data-field="action"]', 'Убеждаю стражника пропустить меня');
         click('[data-do="analyze-check"]');
         await idle();
@@ -55,14 +56,15 @@ export async function runUITests() {
         record('Analysis sends five posts, lore and separate attempt', JSON.parse(calls.at(-1)[1][1].content).lastFivePosts.length === 5 && JSON.parse(calls.at(-1)[1][1].content).lore.includes('Амулет'));
         const count = calls.length;
         click('[data-do="roll"]');
-        await waitFor(() => query('.db-dice-flight') || query('[data-do="attach"]'));
+        await waitFor(() => query('#dicebound-roll-dialog'));
         const moving = Boolean(query('.db-dice-flight'));
         if (moving) assert(!query('[data-do="attach"]'), 'Result exposed before reveal');
-        await waitFor(() => query('[data-do="attach"]'));
+        await waitFor(() => query('#dicebound-roll-dialog[data-revealed="true"]'));
         record('Prepared analysis is reused and one roll is journaled', calls.length === count && ctx.chatMetadata.dicebound.history.length === 1);
         record('Automatic lore bonus reaches the local dice formula', ctx.chatMetadata.dicebound.history[0].parts.some(part => part.label === 'Амулет Элиры' && part.value === 1));
-        record('D20 reveals twenty triangular faces and final natural value', queryAllPolygons() === 20 && query('.db-die text').textContent === String(ctx.chatMetadata.dicebound.history[0].natural));
-        click('[data-do="attach"]');
+        record('Separate roll dialog reveals face-bound natural value', query('#dicebound-roll-dialog').open && query('#dicebound-roll-dialog .db-die').querySelectorAll('polygon').length === 20 && query('#dicebound-roll-dialog [data-face="0"] text').textContent === String(ctx.chatMetadata.dicebound.history[0].natural));
+        click('[data-roll-attach]');
+        await waitFor(() => !query('#dicebound-dialog').open);
         record('Result is attached without sending', input.value.includes('[Dicebound — проверка]') && !query('#dicebound-dialog').open);
         await new Promise(resolve => setTimeout(resolve, 30));
         click('#dicebound-menu');
@@ -121,6 +123,8 @@ export async function runUITests() {
         click('[data-tab="roll"]');
         change('[data-field="action"]', 'Ручная проверка');
         click('[data-do="roll"]');
+        await waitFor(() => query('#dicebound-roll-dialog[data-revealed="true"]'));
+        click('[data-roll-back]');
         await waitFor(() => query('[data-do="attach"]'));
         record('Manual mode rolls without an AI request', query('[data-do="attach"]') && ctx.chatMetadata.dicebound.history.length === 1);
         ctx.extensionSettings.dicebound.sheets['player:Элира'].classId = '';
@@ -133,9 +137,28 @@ export async function runUITests() {
         input.value = 'Убеждаю стражника';
         click('[data-do="from-post"]');
         click('[data-do="roll"]');
+        await waitFor(() => query('#dicebound-roll-dialog[data-revealed="true"]'));
+        click('[data-roll-back]');
         await waitFor(() => query('[data-do="attach"]'));
         record('One button initializes missing class and sheet, analyzes draft, then rolls', calls.length === 2 && ctx.extensionSettings.dicebound.sheets['player:Элира'].classId === 'bard' && ctx.chatMetadata.dicebound.history.length === 2);
-    } catch (error) { results.push({ ok: false, error: error.message }); }
+        click('[data-tab="settings"]');
+        change('[data-config="auto"]', false);
+        change('[data-config="animation"]', true);
+        ctx.extensionSettings.dicebound.sheets['player:Элира'].effects.push({ id: 'test-charge', name: 'Два заряда', target: 'all', bonus: 1, dice: '', mode: 'normal', enabled: true, remaining: 2 });
+        click('[data-tab="roll"]');
+        click('[data-do="roll"]');
+        await waitFor(() => query('#dicebound-roll-dialog'));
+        click('[data-roll-close]');
+        await idle();
+        record('Closing mid-animation preserves one journal entry and consumes exactly one charge', ctx.chatMetadata.dicebound.history.length === 3 && ctx.extensionSettings.dicebound.sheets['player:Элира'].effects.find(effect => effect.id === 'test-charge').remaining === 1 && !query('#dicebound-roll-dialog'));
+        click('[data-do="roll"]');
+        await waitFor(() => query('#dicebound-roll-dialog'));
+        ctx.chatId = 'animation-other-chat';
+        ctx.chatMetadata = {};
+        await ctx.eventSource.emit('chat-change');
+        await waitFor(() => !query('#dicebound-roll-dialog'));
+        record('Switching chat during animation removes the overlay without attaching into the new chat', !query('#dicebound-dialog').open && !ctx.chatMetadata.dicebound?.history && !input.value.includes('dicebound-result:start'));
+    } catch (error) { results.push({ ok: false, error: error.message, status: query('[data-status]')?.textContent, action: query('[data-field="action"]')?.value, check: query('[data-field="check"]')?.value }); }
     finally {
         query('#dicebound-dialog')?.close();
         service.sendRequest = originalRequest;
@@ -146,5 +169,3 @@ export async function runUITests() {
     }
     return results;
 }
-
-function queryAllPolygons() { return document.querySelectorAll('.db-die polygon').length; }

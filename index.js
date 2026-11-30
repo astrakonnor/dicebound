@@ -4,7 +4,9 @@ import {
     attachResult, stripResultNote, suggestCheck, parseDice, integer,
 } from './engine.js';
 import { checkMessages, heroMessages, loreContext, requestAI, validateCheck, validateHero, recentPosts, resolveAttempt, evidenceSources, reconcileEffects } from './ai.js';
-import { dieMarkup, animateDie } from './d20.js';
+import { dieMarkup } from './d20.js';
+import { showRoll } from './roll-view.js';
+import { decorateResultMessages } from './result-format.js';
 
 const KEY = 'dicebound';
 const context = () => globalThis.SillyTavern.getContext();
@@ -14,6 +16,7 @@ const state = { tab: 'roll', actor: '', action: '', check: 'persuasion', dc: 15,
 let dialog;
 let operation = null;
 let rolling = false;
+let rollPresentation = null;
 state.analysis = null;
 state.actionMode = 'auto';
 state.actionSource = 'draft';
@@ -171,7 +174,7 @@ function rollView(current) {
                 <button type="button" class="db-primary" data-do="roll">${settings().ai.auto ? '✧ ИИ → бросок d20' : 'Бросить d20'} <span>→</span></button>
                 <p class="db-hint">Каждый бросок тратит заряд подходящих временных эффектов, даже если не отправлять результат.</p>
             </section>
-            <section class="db-result ${result ? (result.success ? 'db-success' : 'db-failure') : ''}" aria-live="polite">
+            <section class="db-result ${result && !rolling ? (result.success ? 'db-success' : 'db-failure') : ''}" aria-live="polite">
                 <div class="db-eyebrow">${result ? escape(result.checkName) : 'ПУСТЬ РЕШИТ СУДЬБА'}</div>
                 <div class="db-dice-stage"><div class="db-die-wrap">${dieMarkup(result?.natural ?? 20)}</div></div>
                 ${result && !rolling ? `<h3>${outcome(result)}</h3>
@@ -362,6 +365,7 @@ function historyView() {
 
 function resetForContext() {
     cancelOperation('Чат или персона изменились. Запрос отменён.');
+    rollPresentation?.close();
     state.scope = chatScope();
     state.actor = '';
     state.action = '';
@@ -369,6 +373,12 @@ function resetForContext() {
     state.result = null;
     state.analysis = null;
     if (dialog?.open) dialog.close();
+}
+
+function closePanel() {
+    cancelOperation();
+    rollPresentation?.close();
+    dialog?.close();
 }
 
 function openPanel(tab) {
@@ -381,12 +391,14 @@ function openPanel(tab) {
         dialog.id = 'dicebound-dialog';
         dialog.setAttribute('aria-label', 'Dicebound — проверки d20');
         dialog.addEventListener('click', event => {
-            if (event.target === dialog) dialog.close();
+            if (event.target === dialog) closePanel();
             void handleClick(event).catch(error => { console.error('[Dicebound]', error); notify(error.message, true); });
         });
         dialog.addEventListener('input', onInput);
         dialog.addEventListener('change', onChange);
-        dialog.addEventListener('close', () => cancelOperation());
+        // Native close events may arrive after a quick reopen; do not abort its new request.
+        dialog.addEventListener('close', () => { if (!dialog.open) { cancelOperation(); rollPresentation?.close(); } });
+        dialog.addEventListener('cancel', () => { cancelOperation(); rollPresentation?.close(); });
         document.body.append(dialog);
     }
     render();
@@ -495,7 +507,7 @@ async function handleClick(event) {
         case 'refresh': render(); break;
         case 'analyze-check': await analyzeCheck(); break;
         case 'analyze-hero': await analyzeHero(); break;
-        case 'close': dialog.close(); break;
+        case 'close': closePanel(); break;
         case 'from-post':
             syncAttempt(true); invalidateResult(); render();
             if (!state.action) notify('Поле поста пока пустое. Можно написать попытку прямо здесь.');
@@ -559,16 +571,21 @@ async function performRoll() {
     rolling = true;
     render();
     let journalError;
+    let choice;
     try {
-        await Promise.all([animateDie(dialog.querySelector('.db-die-wrap'), result.natural, settings().animation),
+        rollPresentation = showRoll(result, { animation: settings().animation });
+        [choice] = await Promise.all([rollPresentation.result,
             Promise.resolve().then(() => ctx.saveMetadata()).catch(error => { journalError = error; })]);
     } finally {
+        rollPresentation?.close();
+        rollPresentation = null;
         rolling = false;
         if (scope === chatScope() && actor === state.actor) {
             render();
             if (journalError) notify('Бросок рассчитан, но журнал не удалось сохранить на сервере.', true);
         }
     }
+    if (choice === 'attach' && scope === chatScope() && actor === state.actor) attachToPost();
 }
 
 function attachToPost() {
@@ -578,7 +595,7 @@ function attachToPost() {
     const text = postText().trim() ? input.value : state.result.action;
     input.value = attachResult(text, state.result);
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    dialog.close();
+    closePanel();
     input.focus();
     notify('Результат добавлен к посту. Теперь его можно отправить.');
 }
@@ -635,7 +652,7 @@ function initialize() {
     if (container) {
         const block = document.createElement('div');
         block.className = 'dicebound-settings';
-        block.innerHTML = '<div class="db-entry-icon">✧</div><div><b>Dicebound <small>1.2</small></b><p>Твоя история. Твой герой. Немного судьбы.</p></div><button type="button" class="menu_button" data-open="roll">🎲 Бросок</button><button type="button" class="menu_button" data-open="settings">✧ ИИ и настройки</button>';
+        block.innerHTML = '<div class="db-entry-icon">✧</div><div><b>Dicebound <small>1.3</small></b><p>Твоя история. Твой герой. Немного судьбы.</p></div><button type="button" class="menu_button" data-open="roll">🎲 Бросок</button><button type="button" class="menu_button" data-open="settings">✧ ИИ и настройки</button>';
         for (const button of block.querySelectorAll('button')) button.addEventListener('click', () => openPanel(button.dataset.open));
         container.append(block);
     }
@@ -644,6 +661,15 @@ function initialize() {
     for (const name of ['CHAT_CHANGED', 'PERSONA_CHANGED']) {
         if (events[name]) ctx.eventSource.on(events[name], resetForContext);
     }
+    let cardFrame;
+    const refreshCards = () => {
+        cancelAnimationFrame(cardFrame);
+        cardFrame = requestAnimationFrame(() => decorateResultMessages(document, context().chat));
+    };
+    for (const name of ['CHAT_CHANGED', 'USER_MESSAGE_RENDERED', 'CHARACTER_MESSAGE_RENDERED', 'MESSAGE_UPDATED', 'MESSAGE_SWIPED', 'MORE_MESSAGES_LOADED']) {
+        if (events[name]) ctx.eventSource.on(events[name], refreshCards);
+    }
+    refreshCards();
     if (ctx.SlashCommandParser && ctx.SlashCommand) {
         ctx.SlashCommandParser.addCommandObject(ctx.SlashCommand.fromProps({
             name: 'dicebound', callback: () => { openPanel(); return ''; },

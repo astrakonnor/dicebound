@@ -24,6 +24,8 @@ jobs:
           node --check demo.js
           node --check ai.js
           node --check d20.js
+          node --check result-format.js
+          node --check roll-view.js
       - name: Test game rules
         run: npm test
       - name: Validate extension entry points

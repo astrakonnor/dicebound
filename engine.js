@@ -1,4 +1,5 @@
 // Pure game rules, shared by the extension and its tests. No SillyTavern imports.
+import { CARD_START, CARD_END, resultCard } from './result-format.js';
 export const ABILITIES = {
     str: 'Сила', dex: 'Ловкость', con: 'Телосложение',
     int: 'Интеллект', wis: 'Мудрость', cha: 'Харизма',
@@ -192,6 +193,14 @@ export const NOTE_START = '[Dicebound — проверка]';
 export const NOTE_END = '[/Dicebound]';
 
 export function resultNote(result) {
+    const raw = rawResultNote(result);
+    return resultCard({ actor: result.actor, action: result.action, checkName: result.checkName, total: result.total, dc: result.dc,
+        status: outcome(result), rolls: `${result.d20.join(' и ')} · выбран ${result.natural}`, formula: formula(result),
+        effects: result.effects.map(effect => effect.name).join(', '), reason: result.adjudication?.reason,
+        consequence: result.adjudication ? (result.success ? result.adjudication.success : result.adjudication.failure) : '' }, raw);
+}
+
+export function rawResultNote(result) {
     const mode = { normal: 'обычный', advantage: 'преимущество', disadvantage: 'помеха' }[result.mode];
     return [
         NOTE_START,
@@ -209,7 +218,10 @@ export function resultNote(result) {
 
 export function stripResultNote(text) {
     // Only replace our trailing note; never erase other parts of the user's post.
-    return String(text).replace(/\n*\[Dicebound — проверка\]\n[\s\S]*?\[\/Dicebound\]\s*$/u, '').trimEnd();
+    let value = String(text);
+    const start = value.lastIndexOf(CARD_START);
+    if (start >= 0 && value.trimEnd().endsWith(CARD_END)) value = value.slice(0, start);
+    return value.replace(/\n*\[Dicebound — проверка\]\n[\s\S]*?\[\/Dicebound\]\s*$/u, '').trimEnd();
 }
 
 export function attachResult(text, result) {
