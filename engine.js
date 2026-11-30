@@ -25,6 +25,12 @@ export const SKILLS = {
     persuasion: ['Убеждение', 'cha'],
 };
 
+export const CLASSES = {
+    barbarian: 'Варвар', bard: 'Бард', cleric: 'Жрец', druid: 'Друид', fighter: 'Воин',
+    monk: 'Монах', paladin: 'Паладин', ranger: 'Следопыт', rogue: 'Плут', sorcerer: 'Чародей',
+    warlock: 'Колдун', wizard: 'Волшебник', artificer: 'Изобретатель',
+};
+
 export const EFFECT_PRESETS = [
     { name: 'Наставление', target: 'all', bonus: 0, dice: '1d4', mode: 'normal', remaining: 1 },
     { name: 'Вдохновение', target: 'all', bonus: 0, dice: '1d6', mode: 'normal', remaining: 1 },
@@ -48,7 +54,7 @@ export function signed(n) {
 
 export function newSheet(name = 'Мой герой', preset = 'custom') {
     const sheet = {
-        name, abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+        name, classId: '', classReason: '', abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
         proficiency: 2, skills: {}, effects: [],
     };
     const builds = {
@@ -58,6 +64,7 @@ export function newSheet(name = 'Мой герой', preset = 'custom') {
         bard: [{ str: 8, dex: 14, con: 12, int: 12, wis: 10, cha: 16 }, ['persuasion', 'performance', 'deception']],
     };
     if (builds[preset]) {
+        sheet.classId = { warrior: 'fighter', rogue: 'rogue', mage: 'wizard', bard: 'bard' }[preset];
         sheet.abilities = builds[preset][0];
         for (const skill of builds[preset][1]) sheet.skills[skill] = 1;
     }
@@ -74,6 +81,8 @@ export function parseDice(expression) {
 export function normalizeSheet(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new Error('Неверный формат листа.');
     const sheet = newSheet(String(input.name || 'Мой герой').slice(0, 100));
+    sheet.classId = Object.hasOwn(CLASSES, input.classId) ? input.classId : '';
+    sheet.classReason = String(input.classReason || '').slice(0, 1800);
     for (const key of Object.keys(ABILITIES)) sheet.abilities[key] = integer(input.abilities?.[key] ?? 10, 1, 30, 10);
     sheet.proficiency = integer(input.proficiency ?? 2, 0, 10, 2);
     for (const key of Object.keys(SKILLS)) sheet.skills[key] = integer(input.skills?.[key] ?? 0, 0, 2);
@@ -82,7 +91,13 @@ export function normalizeSheet(input) {
         const dice = String(effect.dice || '').trim().toLowerCase();
         parseDice(dice);
         return {
-            id: `effect-${index}`,
+            id: typeof effect.id === 'string' ? effect.id.slice(0, 100) : `effect-${index}`,
+            origin: effect.origin === 'ai-lore' ? 'ai-lore' : effect.origin === 'ai-scene' ? 'ai-scene' : 'manual',
+            evidence: typeof effect.evidence === 'object' && effect.evidence ? { ref: String(effect.evidence.ref || ''), quote: String(effect.evidence.quote || '').slice(0, 1200) } : null,
+            reason: String(effect.reason || '').slice(0, 1800),
+            condition: String(effect.condition || '').slice(0, 400),
+            applicable: effect.applicable !== false,
+            removed: effect.removed === true,
             name: String(effect.name || 'Эффект').slice(0, 100),
             target: validTarget(effect.target) ? effect.target : 'all',
             bonus: integer(effect.bonus ?? 0, -20, 20), dice,
@@ -106,7 +121,7 @@ export function checkInfo(check) {
 }
 
 export function effectMatches(effect, info) {
-    return effect.enabled !== false && (effect.remaining == null || effect.remaining > 0)
+    return effect.enabled !== false && effect.applicable !== false && (effect.remaining == null || effect.remaining > 0)
         && (effect.target === 'all' || effect.target === `ability:${info.ability}` || effect.target === `skill:${info.skill}`);
 }
 

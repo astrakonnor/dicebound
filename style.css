@@ -124,6 +124,9 @@
 #dicebound-dialog .db-ai-card summary { cursor: pointer; color: var(--db-gold); font-size: 12px; }
 #dicebound-dialog .db-ai-note { border-left: 2px solid var(--db-gold); background: #daba7909; padding: 13px; font-size: 12px; line-height: 1.65; }
 #dicebound-dialog .db-ai-note p { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#dicebound-dialog .db-manual-controls { border: 1px solid var(--db-line); border-radius: 8px; padding: 12px; }
+#dicebound-dialog .db-manual-controls summary { color: var(--db-gold); font-size: 12px; cursor: pointer; line-height: 1.6; }
+#dicebound-dialog .db-manual-controls > div { margin-top: 12px; }
 #dicebound-dialog .db-analysis-text { font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 12px; }
 #dicebound-dialog button:disabled, #dicebound-dialog input:disabled, #dicebound-dialog select:disabled, #dicebound-dialog textarea:disabled { opacity: .55; cursor: default; }
 #dicebound-dialog .db-footer { display: flex; justify-content: space-between; gap: 16px; }

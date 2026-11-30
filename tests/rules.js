@@ -121,6 +121,16 @@ export function runRulesTests() {
         equal(note.includes('Entry refused'), true);
         equal(note.includes('Entry granted'), false);
     });
+    test('Conditional AI modifiers apply only to the analyzed attempt and do not spend unrelated charges', () => {
+        const sheet = newSheet();
+        sheet.effects = [effect({ origin: 'ai-scene', applicable: false, bonus: -3, remaining: 1 }), effect({ origin: 'ai-lore', applicable: true, bonus: 2, remaining: 1 })];
+        const result = roll(sheet, {}, [10]);
+        equal(result.total, 12);
+        consumeEffects(sheet, result);
+        equal(sheet.effects.map(item => item.remaining), [1, 0]);
+        const imported = normalizeSheet({ ...sheet, classId: 'ranger', classReason: 'Wilderness scout' });
+        equal([imported.classId, imported.classReason], ['ranger', 'Wilderness scout']);
+    });
     test('Production crypto dice stay in range', () => {
         for (let i = 0; i < 500; i++) {
             const value = rollDie(20);
