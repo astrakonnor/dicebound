@@ -113,6 +113,14 @@ export function runRulesTests() {
         equal(suggestCheck('Крадусь мимо двери'), 'stealth');
         equal(suggestCheck('Сегодня солнечный день'), null);
     });
+    test('Result note carries only the consequence matching the local dice outcome', () => {
+        const result = roll(newSheet(), { dc: 15 }, [8]);
+        result.adjudication = { reason: 'Guard resists', success: 'Entry granted', failure: 'Entry refused' };
+        const note = attachResult('Attempt', result);
+        equal(note.includes('Guard resists'), true);
+        equal(note.includes('Entry refused'), true);
+        equal(note.includes('Entry granted'), false);
+    });
     test('Production crypto dice stay in range', () => {
         for (let i = 0; i < 500; i++) {
             const value = rollDie(20);

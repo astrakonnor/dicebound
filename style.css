@@ -39,7 +39,7 @@
 #dicebound-dialog .db-icon { border: 0; border-radius: 6px; background: transparent; color: var(--db-muted); font-size: 20px; min-width: 34px; min-height: 34px; padding: 4px; }
 #dicebound-dialog .db-icon:hover { background: #ffffff0c; color: var(--db-text); }
 #dicebound-dialog .db-actor { display: flex; align-items: center; gap: 14px; margin: 0 28px 20px; }
-#dicebound-dialog .db-actor label { white-space: nowrap; }
+#dicebound-dialog .db-actor label { white-space: nowrap; flex-shrink: 0; }
 #dicebound-dialog .db-actor select { max-width: 380px; }
 #dicebound-dialog .db-tabs { display: flex; padding: 0 28px; border-bottom: 1px solid var(--db-line); gap: 24px; }
 #dicebound-dialog .db-tabs button { background: transparent; color: var(--db-muted); padding: 12px 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; }
@@ -110,14 +110,33 @@
 #dicebound-dialog .db-history-item p { color: var(--db-muted); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 100px; overflow: auto; line-height: 1.6; margin-bottom: 12px; }
 #dicebound-dialog .db-history-item .db-section-title:last-child { margin: 0; font-size: 11px; }
 #dicebound-dialog .db-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.dicebound-settings { padding: 14px 0; }
+.dicebound-settings { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; padding: 18px; margin: 12px 0; border: 1px solid #73603e; border-radius: 12px; background: radial-gradient(ellipse at top left, #63503255, transparent), #1c2028; color: #e9e5de; }
+.dicebound-settings b { font: 24px Georgia, serif; color: #e8cf9b; }
+.dicebound-settings small { font: 11px sans-serif; opacity: .7; }
+.dicebound-settings .db-entry-icon { font-size: 40px; color: #daba79; }
+.dicebound-settings button { width: 100%; margin: 0; border-color: #73603e; }
+#dicebound-menu { border-left: 2px solid #daba79; padding: 12px; gap: 12px; }
+#dicebound-menu i { color: #daba79; font-size: 22px; }
+#dicebound-menu small { display: block; opacity: .65; font-size: 10px; margin-top: 3px; }
 .dicebound-settings p { font-size: 12px; opacity: .7; margin: 8px 0; }
-#dicebound-dialog .db-die-rolling { animation: dicebound-roll .65s ease-out; }
-@keyframes dicebound-roll { 0% { transform: rotate(-100deg) scale(.65); opacity: .3; } 50% { transform: rotate(12deg) scale(1.08); } 100% { transform: rotate(0) scale(1); opacity: 1; } }
+#dicebound-dialog .db-ai-card { display: flex; flex-direction: column; gap: 14px; background: linear-gradient(125deg, #cba85e13, transparent 65%), var(--db-panel); border: 1px solid #65563c; border-radius: 12px; padding: 22px; margin-bottom: 22px; }
+#dicebound-dialog .db-ai-card .db-hint { margin: 0; }
+#dicebound-dialog .db-ai-card summary { cursor: pointer; color: var(--db-gold); font-size: 12px; }
+#dicebound-dialog .db-ai-note { border-left: 2px solid var(--db-gold); background: #daba7909; padding: 13px; font-size: 12px; line-height: 1.65; }
+#dicebound-dialog .db-ai-note p { margin-top: 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#dicebound-dialog .db-analysis-text { font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; padding-top: 12px; }
+#dicebound-dialog button:disabled, #dicebound-dialog input:disabled, #dicebound-dialog select:disabled, #dicebound-dialog textarea:disabled { opacity: .55; cursor: default; }
+#dicebound-dialog .db-footer { display: flex; justify-content: space-between; gap: 16px; }
+#dicebound-dialog .db-dice-stage { position: relative; display: grid; place-items: center; width: 210px; height: 210px; border: 1px solid #daba7920; border-radius: 50%; background: radial-gradient(circle, #daba7914, transparent 68%); }
+#dicebound-dialog .db-dice-stage::before { content: ''; position: absolute; inset: 12px; border: 1px dashed #daba7925; border-radius: 50%; }
+#dicebound-dialog .db-die-wrap { position: relative; width: 180px; filter: drop-shadow(0 12px 14px #0009) drop-shadow(0 0 18px #daba7920); }
+#dicebound-dialog .db-dice-flight { animation: dicebound-flight 1.45s both; }
+@keyframes dicebound-flight { 0% { transform: translateY(-32px) scale(.7); } 30% { transform: translateY(12px) scale(1.1); } 56% { transform: translateY(-18px) scale(.95); } 78% { transform: translateY(6px); } 90% { transform: translateY(-3px); } 100% { transform: translateY(0); } }
 @media (max-width: 700px) {
     #dicebound-dialog .db-header { padding: 20px; }
     #dicebound-dialog .db-actor { margin: 0 20px 16px; }
-    #dicebound-dialog .db-tabs { padding: 0 20px; }
+    #dicebound-dialog .db-tabs { padding: 0 20px; gap: 16px; overflow-x: auto; }
+    #dicebound-dialog .db-tabs button { white-space: nowrap; }
     #dicebound-dialog .db-main { padding: 20px; }
     #dicebound-dialog .db-roll-grid { grid-template-columns: 1fr; gap: 20px; }
     #dicebound-dialog .db-result { padding: 22px 18px; }
@@ -129,6 +148,16 @@
     #dicebound-dialog .db-footer { padding: 14px 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
-    #dicebound-dialog .db-die-rolling { animation: none; }
+    #dicebound-dialog .db-dice-flight { animation: none; }
     #dicebound-dialog button { transition: none; }
+}
+@media (max-width: 420px) {
+    #dicebound-dialog h2 { font-size: 28px; white-space: nowrap; }
+    #dicebound-dialog h2 span { font-size: 9px; margin-left: 3px; padding: 3px; }
+    #dicebound-dialog .db-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 0 14px; overflow: visible; }
+    #dicebound-dialog .db-tabs button { font-size: 11px; }
+    #dicebound-dialog .db-header { padding: 18px; }
+    #dicebound-dialog .db-actor { gap: 8px; margin: 0 16px 16px; }
+    #dicebound-dialog .db-main { padding: 18px 16px; }
+    #dicebound-dialog .db-ai-card { padding: 16px; }
 }

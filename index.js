@@ -3,6 +3,8 @@ import {
     rollCheck, consumeEffects, outcome, formula, checkInfo, effectMatches,
     attachResult, stripResultNote, suggestCheck, parseDice, integer,
 } from './engine.js';
+import { checkMessages, heroMessages, loreContext, requestAI, validateCheck, validateHero } from './ai.js';
+import { dieMarkup, animateDie } from './d20.js';
 
 const KEY = 'dicebound';
 const context = () => globalThis.SillyTavern.getContext();
@@ -10,11 +12,18 @@ const uniqueId = () => globalThis.crypto.randomUUID?.() ?? Array.from(globalThis
 const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 const state = { tab: 'roll', actor: '', action: '', check: 'persuasion', dc: 15, mode: 'normal', situational: 0, result: null, scope: '', initialized: false };
 let dialog;
+let operation = null;
+let rolling = false;
+state.analysis = null;
 
 function settings() {
     const store = context().extensionSettings;
     store[KEY] ??= { version: 1, sheets: {}, criticals: true };
     store[KEY].sheets ??= {};
+    store[KEY].ai ??= { profileId: '', auto: true, timeout: 120 };
+    store[KEY].lorebooks ??= {};
+    store[KEY].analyses ??= {};
+    store[KEY].animation ??= true;
     return store[KEY];
 }
 
@@ -71,14 +80,6 @@ function checks(selected, targets = false) {
         <optgroup label="Характеристики">${options(Object.entries(ABILITIES).map(([key, name]) => [targets ? `ability:${key}` : key, name]), selected)}</optgroup>`;
 }
 
-function dieSvg(value = '20') {
-    return `<svg class="db-die" viewBox="0 0 160 170" role="img" aria-label="d20: ${escape(value)}">
-        <path class="db-die-fill" d="M80 8 148 48 148 122 80 162 12 122 12 48Z"/>
-        <path d="m80 8-40 57h80L80 8ZM12 48l28 17-28 57 40-9 28 49 28-49 40 9-28-57 28-17M40 65l12 48h56l12-48M52 113l-12-48m68 48 12-48"/>
-        <text x="80" y="99" text-anchor="middle">${escape(value)}</text>
-    </svg>`;
-}
-
 function render() {
     if (!dialog) return;
     const current = sheet();
@@ -90,11 +91,14 @@ function render() {
             </header>
             <div class="db-actor"><label for="db-actor">Кто действует?</label><select id="db-actor" data-field="actor">${options(actors().map(actor => [actor.key, actor.name]), state.actor)}</select></div>
             <nav class="db-tabs" aria-label="Разделы Dicebound">
-                ${[['roll', 'Бросок'], ['sheet', 'Лист героя'], ['history', 'Журнал']].map(([id, name]) => `<button type="button" data-tab="${id}" aria-current="${state.tab === id ? 'page' : 'false'}">${name}</button>`).join('')}
+                ${[['roll', 'Бросок'], ['sheet', 'Лист героя'], ['history', 'Журнал'], ['settings', 'Настройки']].map(([id, name]) => `<button type="button" data-tab="${id}" aria-current="${state.tab === id ? 'page' : 'false'}">${name}</button>`).join('')}
             </nav>
-            <main class="db-main">${state.tab === 'roll' ? rollView(current) : state.tab === 'sheet' ? sheetView(current) : historyView()}</main>
-            <footer class="db-footer" data-status role="status">${state.tab === 'roll' ? 'Кость бросается локально. Историю продолжаешь ты.' : 'Изменения листа сохраняются автоматически.'}</footer>
+            <main class="db-main">${state.tab === 'roll' ? rollView(current) : state.tab === 'sheet' ? sheetView(current) : state.tab === 'settings' ? settingsView() : historyView()}</main>
+            <footer class="db-footer"><span data-status role="status">${operation ? '✧ ИИ изучает данные…' : rolling ? 'Кость в движении…' : 'Dicebound · ИИ готовит проверку, кость решает исход.'}</span>${operation ? '<button class="db-link" data-do="cancel">Отменить</button>' : ''}</footer>
         </div>`;
+    if (operation || rolling) for (const control of dialog.querySelectorAll('button, input, select, textarea')) {
+        if (!['close', 'cancel'].includes(control.dataset.do)) control.disabled = true;
+    }
 }
 
 function rollView(current) {
@@ -108,7 +112,9 @@ function rollView(current) {
                 <div class="db-section-title"><h3>Твоя попытка</h3><button type="button" class="db-link" data-do="from-post">Взять из поста ↗</button></div>
                 <label for="db-action" class="db-muted">Что ты хочешь сделать?</label>
                 <textarea id="db-action" data-field="action" rows="4" maxlength="4000" placeholder="Пытаюсь убедить стражника пропустить меня в город…">${escape(state.action)}</textarea>
-                <div class="db-row db-suggestion"><button type="button" class="db-secondary" data-do="suggest">✧ Подсказать навык</button><span class="db-muted">По ключевым словам</span></div>
+                <div class="db-row db-suggestion"><button type="button" class="db-secondary" data-do="analyze-check">✧ Разобрать с ИИ</button><button type="button" class="db-link" data-do="suggest">Без ИИ: ключевые слова</button></div>
+                <p class="db-hint">Контекст: последние 4 поста + твоя попытка + лист героя.</p>
+                ${state.analysis ? `<aside class="db-ai-note"><strong>${state.analysis.decision === 'check' ? 'Решение ведущего' : state.analysis.decision === 'impossible' ? 'Попытка невозможна' : 'Бросок не нужен'}</strong><p>${escape(state.analysis.reason)}</p>${state.analysis.decision === 'check' ? `<p>Успех: ${escape(state.analysis.success)}</p><p>Провал: ${escape(state.analysis.failure)}</p>` : ''}</aside>` : ''}
                 <div class="db-two">
                     <label>Проверка<select data-field="check">${checks(state.check)}</select></label>
                     <label>Сложность · DC<input data-field="dc" type="number" min="1" max="40" value="${state.dc}"></label>
@@ -121,20 +127,20 @@ function rollView(current) {
                 <div class="db-breakdown"><span>${escape(current.name)} · ${escape(info.name)}</span><strong>${signed(base)}</strong></div>
                 <div class="db-chips">${effects.length ? effects.map(effect => `<span class="db-chip">${escape(effect.name)} ${effect.bonus ? signed(effect.bonus) : ''} ${escape(effect.dice)}${effect.mode === 'advantage' ? ' ↑' : effect.mode === 'disadvantage' ? ' ↓' : ''}${effect.remaining != null ? ` · ${effect.remaining}×` : ''}</span>`).join('') : '<span class="db-muted">Нет активных эффектов для этой проверки.</span>'}</div>
                 <label class="db-checkbox"><input type="checkbox" data-field="criticals" ${settings().criticals ? 'checked' : ''}> Критические 1 и 20, как в BG3</label>
-                <button type="button" class="db-primary" data-do="roll">Бросить d20 <span>→</span></button>
+                <button type="button" class="db-primary" data-do="roll">${settings().ai.auto ? '✧ ИИ → бросок d20' : 'Бросить d20'} <span>→</span></button>
                 <p class="db-hint">Каждый бросок тратит заряд подходящих временных эффектов, даже если не отправлять результат.</p>
             </section>
             <section class="db-result ${result ? (result.success ? 'db-success' : 'db-failure') : ''}" aria-live="polite">
                 <div class="db-eyebrow">${result ? escape(result.checkName) : 'ПУСТЬ РЕШИТ СУДЬБА'}</div>
-                <div class="db-die-wrap">${dieSvg(result?.natural ?? '20')}</div>
-                ${result ? `<h3>${outcome(result)}</h3>
+                <div class="db-dice-stage"><div class="db-die-wrap">${dieMarkup(result?.natural ?? 20)}</div></div>
+                ${result && !rolling ? `<h3>${outcome(result)}</h3>
                     <div class="db-total">${result.total} <span>/ DC ${result.dc}</span></div>
                     <p class="db-muted">${result.d20.length === 2 ? `Кости: ${result.d20.join(' и ')} · ${result.mode === 'advantage' ? 'выбрана лучшая' : 'выбрана худшая'}` : `На кости: ${result.natural}`}</p>
                     <p class="db-formula">${escape(formula(result))}</p>
                     <p class="db-result-action">${escape(result.actor)}: ${escape(result.action)}</p>
                     <button type="button" class="db-primary" data-do="attach">Добавить результат в пост</button>
                     <p class="db-hint">После этого отправь пост обычной кнопкой SillyTavern.</p>`
-        : '<h3>У каждой попытки<br>есть своя история.</h3><p class="db-muted">Опиши действие, выбери проверку<br>и брось двадцатигранник.</p><div class="db-empty-rule">d20 + характеристика + бонусы ≥ DC</div>'}
+        : rolling ? '<h3>Судьба в движении…</h3><p class="db-muted">d20 + характеристика + бонусы</p>' : '<h3>У каждой попытки<br>есть своя история.</h3><p class="db-muted">Опиши действие — ИИ оценит риск,<br>навык и сложность.</p><div class="db-empty-rule">d20 + характеристика + бонусы ≥ DC</div>'}
             </section>
         </div>`;
 }
@@ -142,7 +148,8 @@ function rollView(current) {
 function sheetView(current) {
     return `
         <div class="db-section-title"><h3>Лист героя</h3><div class="db-row"><button type="button" class="db-link" data-do="export">Экспорт ↓</button><button type="button" class="db-link" data-do="import">Импорт ↑</button></div></div>
-        <p class="db-hint">Баффы и характеристики задаются здесь вручную. Карточка персонажа не изменяется.</p>
+        ${loreView()}
+        <p class="db-hint">ИИ заполняет характеристики и владение. Любую оценку можно поправить вручную.</p>
         <div class="db-two"><label>Имя в результатах<input data-sheet="name" maxlength="100" value="${escape(current.name)}"></label><label>Бонус владения<input data-sheet="proficiency" type="number" min="0" max="10" value="${current.proficiency}"></label></div>
         <div class="db-row db-preset"><label>Быстрый шаблон<select data-preset><option value="custom">Чистый лист</option><option value="warrior">Воин</option><option value="rogue">Плут</option><option value="mage">Маг</option><option value="bard">Бард</option></select></label><button type="button" class="db-secondary" data-do="preset">Применить</button></div>
         <div class="db-abilities">${Object.entries(ABILITIES).map(([key, name]) => `<label>${escape(name)}<input type="number" min="1" max="30" data-ability="${key}" value="${current.abilities[key]}"><span>${signed(modifier(current.abilities[key]))}</span></label>`).join('')}</div>
@@ -163,6 +170,115 @@ function sheetView(current) {
             </div>`).join('') : '<div class="db-empty">Добавь особенности героя: талант к убеждению, ранение, благословение или усталость.</div>'}</div>`;
 }
 
+function profiles() {
+    try { return context().ConnectionManagerRequestService?.getSupportedProfiles() || []; }
+    catch { return []; }
+}
+
+function loreView() {
+    const selected = settings().lorebooks[state.actor] || '';
+    const names = context().getWorldInfoNames?.() || [];
+    const choices = [['', 'Только описание героя'], ...names.map(name => [name, name])];
+    if (selected && !names.includes(selected)) choices.push([selected, `${selected} · недоступен`]);
+    const analysis = settings().analyses[state.actor];
+    return `<section class="db-ai-card"><div class="db-eyebrow">CHARACTER FORGE</div><h3>Герой из твоей истории</h3>
+        <p class="db-hint">Выбери лорбук с биографией и способностями этого героя. ИИ сопоставит факты с характеристиками D&D.</p>
+        <label>Лорбук выбранного героя<select data-config="lorebook">${options(choices, selected)}</select></label>
+        <button type="button" class="db-primary" data-do="analyze-hero">✧ Заполнить лист с ИИ</button>
+        <p class="db-hint">Заменяет характеристики и навыки; текущие эффекты сохраняются.</p>
+        ${analysis ? `<details><summary>Обоснование ИИ · ${escape(analysis.source)}</summary><p class="db-analysis-text">${escape(analysis.reason)}</p></details>` : ''}</section>`;
+}
+
+function settingsView() {
+    const config = settings();
+    const list = profiles();
+    const choices = [['', 'Выбери профиль подключения'], ...list.map(profile => [profile.id, `${profile.name}${profile.model ? ` · ${profile.model}` : ''}`])];
+    if (config.ai.profileId && !list.some(profile => profile.id === config.ai.profileId)) choices.push([config.ai.profileId, 'Сохранённый профиль недоступен']);
+    return `<section class="db-ai-card"><div class="db-eyebrow">YOUR STORY. YOUR GAME MASTER.</div><h3>ИИ-ведущий</h3>
+        <p class="db-hint">Создай профиль в Connection Manager SillyTavern и выбери его здесь. Модель и API берутся из этого профиля.</p>
+        <label>Профиль для разбора сцен и героев<select data-config="profileId">${options(choices, config.ai.profileId)}</select></label>
+        <button class="db-link" data-do="refresh">↻ Обновить списки профилей и лорбуков</button>
+        <label class="db-checkbox"><input type="checkbox" data-config="auto" ${config.ai.auto ? 'checked' : ''}> Автоматически анализировать попытку перед броском</label>
+        <label>Тайм-аут ИИ, секунд<input type="number" min="15" max="600" data-config="timeout" value="${config.ai.timeout}"></label>
+        <p class="db-hint">ИИ получает последние 4 несистемных поста, попытку и лист. При неопределённости объясняет проверку, DC и риск. Если бросок не нужен — останавливается. Лорбук читается при заполнении листа; его адаптация сохраняется для следующих проверок.</p>
+        </section><section class="db-ai-card"><h3>Правила и оформление</h3>
+        <label class="db-checkbox"><input type="checkbox" data-field="criticals" ${config.criticals ? 'checked' : ''}> Критические 1 и 20, как в BG3</label>
+        <label class="db-checkbox"><input type="checkbox" data-config="animation" ${config.animation ? 'checked' : ''}> Объёмная анимация d20</label>
+        <p class="db-hint">Без критических исход определяется суммой, как в D&D-проверках характеристик. Настройка уменьшения движения в системе учитывается автоматически.</p></section>${loreView()}`;
+}
+
+function cancelOperation(message = 'Запрос отменён.') {
+    operation?.controller.abort(new Error(message));
+}
+
+async function withAI(task) {
+    if (operation || rolling) return;
+    const op = { controller: new AbortController(), scope: chatScope(), actor: state.actor };
+    operation = op;
+    const signal = op.controller.signal;
+    const config = { ...settings().ai };
+    const timer = setTimeout(() => op.controller.abort(new Error('Время ожидания ИИ истекло. Повтори запрос или увеличь тайм-аут.')), integer(config.timeout, 15, 600, 120) * 1000);
+    const assertCurrent = () => {
+        signal.throwIfAborted();
+        if (op.scope !== chatScope() || op.actor !== state.actor) throw new Error('Чат или герой изменился. Повтори анализ.');
+    };
+    render();
+    let abortHandler;
+    try {
+        const cancelled = new Promise((_, reject) => {
+            abortHandler = () => reject(signal.reason);
+            signal.addEventListener('abort', abortHandler, { once: true });
+        });
+        return await Promise.race([task({ signal, config, assertCurrent }), cancelled]);
+    } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', abortHandler);
+        if (operation === op) operation = null;
+        render();
+    }
+}
+
+function analysisKey() {
+    return JSON.stringify(checkMessages({ actor: state.actor, sheet: sheet(), chat: context().chat, action: state.action })) + settings().ai.profileId;
+}
+
+async function analyzeCheck() {
+    if (!state.action.trim()) state.action = postText().slice(0, 4000);
+    if (!state.action.trim()) throw new Error('Сначала опиши попытку.');
+    const key = analysisKey();
+    if (state.analysis && state.analysisKey === key) return state.analysis;
+    return withAI(async ({ signal, config, assertCurrent }) => {
+        const messages = checkMessages({ actor: state.actor, sheet: sheet(), chat: context().chat, action: state.action });
+        const result = validateCheck(await requestAI(context(), config, messages, signal));
+        assertCurrent();
+        if (key !== analysisKey()) throw new Error('Сцена изменилась во время анализа. Повтори запрос.');
+        invalidateResult();
+        state.analysis = result; state.analysisKey = key;
+        if (result.decision === 'check') { state.check = result.check; state.dc = result.dc; state.mode = result.mode; state.situational = 0; }
+        return result;
+    });
+}
+
+async function analyzeHero() {
+    return withAI(async ({ signal, config, assertCurrent }) => {
+        const ctx = context();
+        const actor = state.actor;
+        const current = sheet();
+        const source = settings().lorebooks[actor];
+        const character = ctx.characters.find(item => `character:${item.avatar}` === actor);
+        const description = actor.startsWith('player:') ? ctx.powerUserSettings?.persona_description || ''
+            : [character?.description || character?.data?.description, character?.personality || character?.data?.personality].filter(Boolean).join('\n');
+        const lore = source ? loreContext(await ctx.loadWorldInfo(source)) : '';
+        assertCurrent();
+        if (!lore && !description.trim()) throw new Error('Выбери лорбук героя или заполни описание персоны/персонажа в SillyTavern.');
+        const result = validateHero(await requestAI(ctx, config, heroMessages({ actor: current.name, description, lore }), signal, 2600), current.name);
+        assertCurrent();
+        settings().sheets[actor] = { ...result.sheet, effects: current.effects };
+        settings().analyses[actor] = { source: source || 'Описание героя', reason: result.reason, at: new Date().toISOString() };
+        invalidateResult(); saveSettings();
+    });
+}
+
 function historyView() {
     const history = context().chatMetadata?.[KEY]?.history || [];
     return `<div class="db-section-title"><h3>Броски этого чата</h3><span class="db-muted">Последние 50</span></div>
@@ -171,17 +287,19 @@ function historyView() {
 }
 
 function resetForContext() {
+    cancelOperation('Чат или персона изменились. Запрос отменён.');
     state.scope = chatScope();
     state.actor = '';
     state.action = '';
     state.result = null;
+    state.analysis = null;
     if (dialog?.open) dialog.close();
 }
 
-function openPanel() {
-    if (!hasChat()) return notify('Сначала открой чат с персонажем.', true);
+function openPanel(tab) {
     if (state.scope !== chatScope()) resetForContext();
     sheet();
+    if (typeof tab === 'string') state.tab = tab;
     if (!dialog) {
         dialog = document.createElement('dialog');
         dialog.id = 'dicebound-dialog';
@@ -192,6 +310,7 @@ function openPanel() {
         });
         dialog.addEventListener('input', onInput);
         dialog.addEventListener('change', onChange);
+        dialog.addEventListener('close', () => cancelOperation());
         document.body.append(dialog);
     }
     render();
@@ -200,6 +319,8 @@ function openPanel() {
 
 function invalidateResult() {
     state.result = null;
+    state.analysis = null;
+    dialog?.querySelector('.db-ai-note')?.remove();
     const attach = dialog?.querySelector('[data-do="attach"]');
     if (attach) {
         attach.disabled = true;
@@ -209,7 +330,7 @@ function invalidateResult() {
 
 function onInput(event) {
     const field = event.target.dataset.field;
-    if (field === 'action') state.action = event.target.value;
+    if (field === 'action') { state.action = event.target.value; invalidateResult(); }
     // Other controls commit on change, so number inputs may be freely edited.
 }
 
@@ -217,6 +338,13 @@ function onChange(event) {
     const element = event.target;
     const data = element.dataset;
     try {
+        if (data.config) {
+            const key = data.config;
+            if (key === 'lorebook') settings().lorebooks[state.actor] = element.value;
+            else if (key === 'animation') settings().animation = element.checked;
+            else settings().ai[key] = key === 'auto' ? element.checked : key === 'timeout' ? integer(element.value, 15, 600, 120) : element.value;
+            invalidateResult(); saveSettings(); render(); return;
+        }
         if (data.field) {
             if (data.field === 'actor') { state.actor = element.value; invalidateResult(); }
             else if (data.field === 'criticals') { settings().criticals = element.checked; saveSettings(); }
@@ -265,6 +393,7 @@ function postText() {
 async function handleClick(event) {
     const button = event.target.closest('button');
     if (!button || !dialog.contains(button)) return;
+    if ((operation || rolling) && !['close', 'cancel'].includes(button.dataset.do)) return;
     if (button.dataset.tab) { state.tab = button.dataset.tab; render(); return; }
     if (button.dataset.dc) { state.dc = Number(button.dataset.dc); invalidateResult(); render(); return; }
     if (button.dataset.effectPreset != null) {
@@ -275,6 +404,10 @@ async function handleClick(event) {
         invalidateResult(); saveSettings(); render(); return;
     }
     switch (button.dataset.do) {
+        case 'cancel': cancelOperation(); break;
+        case 'refresh': render(); break;
+        case 'analyze-check': await analyzeCheck(); break;
+        case 'analyze-hero': await analyzeHero(); break;
         case 'close': dialog.close(); break;
         case 'from-post':
             state.action = postText().slice(0, 4000); invalidateResult(); render();
@@ -288,7 +421,13 @@ async function handleClick(event) {
             notify(suggestion ? 'Навык подсказан по словам в тексте. Проверь, подходит ли он к твоей попытке.' : 'Не нашлось явных ключевых слов. Выбери навык вручную.');
             break;
         }
-        case 'roll': await performRoll(); break;
+        case 'roll': {
+            if (settings().ai.auto) {
+                const analysis = await analyzeCheck();
+                if (analysis?.decision !== 'check' || !dialog.open) break;
+            }
+            await performRoll(); break;
+        }
         case 'attach': attachToPost(); break;
         case 'add-effect': addEffect({ name: 'Новый эффект', target: 'all', bonus: 0, dice: '', mode: 'normal', remaining: null }); break;
         case 'preset': {
@@ -310,15 +449,18 @@ function addEffect(template) {
 }
 
 async function performRoll() {
+    if (rolling || operation) return;
     if (!hasChat() || state.scope !== chatScope()) throw new Error('Чат изменился. Открой Dicebound заново.');
     const action = state.action.trim() || postText().slice(0, 4000).trim();
     if (!action) throw new Error('Сначала опиши действие — в посте или в поле попытки.');
     const current = sheet();
     const result = {
         ...rollCheck({ sheet: current, check: state.check, dc: state.dc, mode: state.mode, situational: state.situational, criticals: settings().criticals, action }),
+        adjudication: state.analysis?.decision === 'check' ? structuredClone(state.analysis) : null,
         id: uniqueId(), at: new Date().toISOString(),
     };
     const scope = state.scope;
+    const actor = state.actor;
     consumeEffects(current, result);
     saveSettings();
     state.action = action;
@@ -327,13 +469,18 @@ async function performRoll() {
     ctx.chatMetadata[KEY] ??= { history: [] };
     const history = ctx.chatMetadata[KEY].history || [];
     ctx.chatMetadata[KEY].history = [...history, result].slice(-50);
+    rolling = true;
     render();
-    const die = dialog.querySelector('.db-die');
-    if (!globalThis.matchMedia('(prefers-reduced-motion: reduce)').matches) die?.classList.add('db-die-rolling');
-    try { await ctx.saveMetadata(); }
-    catch (error) {
-        console.error('[Dicebound] Cannot save journal', error);
-        if (scope === chatScope()) notify('Бросок рассчитан, но журнал не удалось сохранить на сервере.', true);
+    let journalError;
+    try {
+        await Promise.all([animateDie(dialog.querySelector('.db-die-wrap'), result.natural, settings().animation),
+            Promise.resolve().then(() => ctx.saveMetadata()).catch(error => { journalError = error; })]);
+    } finally {
+        rolling = false;
+        if (scope === chatScope() && actor === state.actor) {
+            render();
+            if (journalError) notify('Бросок рассчитан, но журнал не удалось сохранить на сервере.', true);
+        }
     }
 }
 
@@ -390,7 +537,7 @@ function initialize() {
         button.id = 'dicebound-menu';
         button.tabIndex = 0;
         button.setAttribute('role', 'button');
-        button.innerHTML = '<i class="fa-solid fa-dice-d20 extensionsMenuExtensionButton" aria-hidden="true"></i><span>Dicebound · Бросок d20</span>';
+        button.innerHTML = '<i class="fa-solid fa-dice-d20 extensionsMenuExtensionButton" aria-hidden="true"></i><span><b>Dicebound</b><small>ИИ-ведущий · лист героя · d20</small></span>';
         button.addEventListener('click', openPanel);
         button.addEventListener('keydown', event => { if (['Enter', ' '].includes(event.key)) { event.preventDefault(); openPanel(); } });
         menu.append(button);
@@ -399,8 +546,8 @@ function initialize() {
     if (container) {
         const block = document.createElement('div');
         block.className = 'dicebound-settings';
-        block.innerHTML = '<b>Dicebound · Проверки d20</b><p>Листы героев, баффы и броски для твоей истории.</p><button type="button" class="menu_button">Открыть Dicebound</button>';
-        block.querySelector('button').addEventListener('click', openPanel);
+        block.innerHTML = '<div class="db-entry-icon">✧</div><div><b>Dicebound <small>1.1</small></b><p>Твоя история. Твой герой. Немного судьбы.</p></div><button type="button" class="menu_button" data-open="roll">🎲 Бросок</button><button type="button" class="menu_button" data-open="settings">✧ ИИ и настройки</button>';
+        for (const button of block.querySelectorAll('button')) button.addEventListener('click', () => openPanel(button.dataset.open));
         container.append(block);
     }
     const ctx = context();

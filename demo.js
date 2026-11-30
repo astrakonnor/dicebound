@@ -12,6 +12,30 @@ const mock = {
     extensionSettings: load('dicebound-demo-settings', { dicebound: { version: 1, criticals: true, sheets: { 'player:Элира': hero } } }),
     chatMetadata: load('dicebound-demo-chat', {}),
     name1: 'Элира', name2: 'Стражник',
+    powerUserSettings: { persona_description: 'Элира — опытный бард, дипломат и артистка.' },
+    chat: [
+        { name: 'Стражник', mes: 'Городские ворота закрыты до утра.' },
+        { name: 'Элира', mes: 'Я подхожу к воротам.', is_user: true },
+        { name: 'Стражник', mes: 'Стражник останавливает тебя: «Вход по пропускам».' },
+        { name: 'Элира', mes: 'Мне нужно попасть в город до рассвета.', is_user: true },
+    ],
+    getWorldInfoNames: () => ['Элира — биография'],
+    async loadWorldInfo() { return { entries: { 0: { comment: 'Элира', key: ['Элира'], content: 'Бард и дипломат. Харизма 16, ловкость 14. Обучена убеждению и выступлению.' } } }; },
+    ConnectionManagerRequestService: {
+        getSupportedProfiles: () => [{ id: 'demo', name: 'Демо-ведущий', model: 'Имитация ИИ' }],
+        async sendRequest(profile, messages, tokens, { signal }) {
+            await new Promise((resolve, reject) => {
+                const timer = setTimeout(resolve, 500);
+                signal.addEventListener('abort', () => { clearTimeout(timer); reject(signal.reason); }, { once: true });
+            });
+            signal.throwIfAborted();
+            const data = JSON.parse(messages[1].content);
+            const result = data.lore !== undefined ? { abilities: { str: 8, dex: 14, con: 12, int: 12, wis: 10, cha: 16 }, proficiency: 2, skills: { persuasion: 1, performance: 1 }, reason: 'Демо: Харизма 16 и Ловкость 14 указаны в биографии. Бард обучен убеждению и выступлению; остальные оценки — адаптация.' }
+                : /отдых|привет/i.test(data.action) ? { decision: 'unnecessary', reason: 'Демо: обычное действие без риска не требует броска.' }
+                    : { decision: 'check', check: 'persuasion', dc: 15, mode: 'normal', reason: 'Демо: стражник соблюдает приказ, но его можно убедить сделать исключение. Это средняя по сложности проверка Убеждения.', success: 'Стражник допускает исключение и пропускает героя.', failure: 'Стражник отказывает; придётся искать другой путь.' };
+            return { content: JSON.stringify(result) };
+        },
+    },
     characters: [{ name: 'Стражник', avatar: 'guard.png' }],
     characterId: 0, groupId: null, groups: [], chatId: 'demo-gate',
     eventTypes: { APP_READY: 'ready', CHAT_CHANGED: 'chat-change', PERSONA_CHANGED: 'persona-change' },

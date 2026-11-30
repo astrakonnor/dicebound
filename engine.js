@@ -186,6 +186,7 @@ export function resultNote(result) {
         `d20: ${result.d20.join(', ')}; выбран: ${result.natural}. ${formula(result)}.`,
         result.effects.length ? `Эффекты: ${result.effects.map(effect => effect.name).join(', ')}.` : '',
         `Итог: ${outcome(result)}.`,
+        result.adjudication ? `Обоснование проверки: ${result.adjudication.reason}\nОжидаемое последствие: ${result.success ? result.adjudication.success : result.adjudication.failure}` : '',
         'Указание ведущему: это уже рассчитанный результат только указанной попытки. Учитывай его в следующем ответе: опиши последствия успеха или провала в рамках сцены. Не перебрасывай кость, не меняй результат и не распространяй его на другие действия. Попытка в посте не означает гарантированный успех. Не придумывай новые решения и реплики за игрока. Критический успех не делает невозможное возможным.',
         NOTE_END,
     ].filter(Boolean).join('\n');

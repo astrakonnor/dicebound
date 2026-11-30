@@ -22,6 +22,8 @@ jobs:
           node --check index.js
           node --check engine.js
           node --check demo.js
+          node --check ai.js
+          node --check d20.js
       - name: Test game rules
         run: npm test
       - name: Validate extension entry points
